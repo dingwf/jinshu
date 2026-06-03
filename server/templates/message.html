@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>锦书 - 文字消息</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #155DFC 0%, #4a90e2 100%);
+            overflow: hidden;
+            font-family: "Impact", "Arial Black", "SimHei", "Microsoft YaHei", sans-serif;
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            display: flex;
+        }
+
+        /* 带图片的布局容器 - 占满整个屏幕 */
+        .with-image-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: stretch;
+        }
+
+        /* 图片区域 - 完全白色背景，占左侧50% */
+        .image-section {
+            flex: 0 0 40%;
+            background: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 8%;
+        }
+
+        .image-section img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        /* 文字区域（有图片时） - 占右侧50% */
+        .text-section {
+            flex: 0 0 60%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 5%;
+        }
+
+        /* 无图片时的容器 */
+        .no-image-container {
+            width: 80%;
+            height: 80%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: auto;
+        }
+
+        /* 静态显示模式 */
+        .static-text {
+            color: white;
+            font-weight: 900;
+            text-align: left;
+            line-height: 1.1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            word-wrap: break-word;
+            word-break: break-word;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* 文字内容容器，用于测量 */
+        #textContent {
+            display: inline-block;
+            white-space: pre-wrap;
+            /* 保留换行符 */
+        }
+    </style>
+</head>
+
+<body>
+    {% if image %}
+    <!-- 有图片：左右布局 -->
+    <div class="with-image-container">
+        <div class="image-section">
+            <img src="{{ image }}" alt="图片" id="mainImage">
+        </div>
+        <div class="text-section">
+            <div class="static-text" id="staticText">
+                <span id="textContent">{{ text }}</span>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- 无图片：全屏文字 -->
+    <div class="no-image-container">
+        <div class="static-text" id="staticText">
+            <span id="textContent">{{ text }}</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        // 动态调整字号，让文字尽可能占满整个屏幕
+        function adjustFontSize() {
+            const container = document.getElementById('staticText');
+            const textSpan = document.getElementById('textContent');
+            if (!container || !textSpan) return;
+
+            // 检查是否有图片
+            const mainImage = document.getElementById('mainImage');
+            const textSection = document.querySelector('.text-section');
+
+            // 获取可用宽度和高度
+            let availableWidth, availableHeight;
+
+            if (mainImage && textSection) {
+                // 有图片时：使用文字区域的宽度，图片的高度
+                if (mainImage.complete && mainImage.naturalHeight > 0) {
+                    // 图片已加载
+                    // textSection.clientWidth 已经是扣除padding后的内容区域宽度
+                    availableWidth = textSection.clientWidth;
+                    availableHeight = mainImage.offsetHeight;
+                } else {
+                    // 图片还没加载完成，等待
+                    mainImage.onload = adjustFontSize;
+                    return;
+                }
+            } else {
+                // 无图片时：使用容器的实际尺寸
+                const noImageContainer = document.querySelector('.no-image-container');
+                if (noImageContainer) {
+                    availableWidth = noImageContainer.clientWidth;
+                    availableHeight = noImageContainer.clientHeight;
+                } else {
+                    availableWidth = window.innerWidth * 0.7;
+                    availableHeight = window.innerHeight * 0.7;
+                }
+            }
+
+            const originalText = textSpan.textContent.trim();
+            if (originalText.length === 0) return;
+
+            // 二分搜索最佳字号
+            let minSize = 10;
+            let maxSize = Math.min(availableWidth, availableHeight) * 2;
+            let bestSize = minSize;
+
+            // 限制迭代次数
+            for (let i = 0; i < 30; i++) {
+                if (maxSize - minSize < 1) break;
+
+                const midSize = (minSize + maxSize) / 2;
+                textSpan.style.fontSize = midSize + 'px';
+
+                // 测量实际文字尺寸
+                const rect = textSpan.getBoundingClientRect();
+
+                if (rect.width <= availableWidth && rect.height <= availableHeight) {
+                    bestSize = midSize;
+                    minSize = midSize + 1;
+                } else {
+                    maxSize = midSize - 1;
+                }
+            }
+
+            textSpan.style.fontSize = bestSize + 'px';
+
+            console.log('=== 文字自适应 ===');
+            console.log('可用空间:', availableWidth, 'x', availableHeight);
+            if (mainImage) {
+                console.log('图片高度:', mainImage.offsetHeight);
+            }
+            console.log('最佳字号:', bestSize);
+            console.log('最终尺寸:', textSpan.offsetWidth, 'x', textSpan.offsetHeight);
+        }
+
+        window.addEventListener('load', () => setTimeout(adjustFontSize, 50));
+        window.addEventListener('resize', adjustFontSize);
+        document.fonts.ready.then(adjustFontSize);
+    </script>
+</body>
+
+</html>

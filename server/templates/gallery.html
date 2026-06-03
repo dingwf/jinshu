@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>锦书 - 照片画廊</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        .slideshow {
+            position: fixed;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .slide {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .slide.active {
+            opacity: 1;
+        }
+        .slide img, .slide video {
+            max-width: 100vw;
+            max-height: 100vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            box-shadow: 0 0 50px rgba(255,255,255,0.3);
+        }
+        .info {
+            position: fixed;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(0,0,0,0.6);
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 20px;
+            z-index: 100;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+        }
+        .info.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .progress {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            color: white;
+            background: rgba(0,0,0,0.6);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 16px;
+            z-index: 100;
+            opacity: 1;
+            /* 进度条始终显示，不使用 transition */
+        }
+    </style>
+</head>
+<body>
+    <div class="info" id="info">📸 锦书媒体分享</div>
+
+    <div class="slideshow" id="slideshow">
+        {% for item in media_items %}
+            {% if item.type == 'video' %}
+                <div class="slide"><video src="{{ item.url }}" controls autoplay muted playsinline preload="auto"></video></div>
+            {% else %}
+                <div class="slide"><img src="{{ item.url }}" alt="照片"></div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="progress" id="progress">1 / {{ media_items|length }}</div>
+
+    <script>
+        let currentSlide = 0;
+        let isPaused = false;
+        let autoPlayInterval;
+        let hideUITimeout;
+        let mouseMoveTimeout;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+        const infoEl = document.getElementById('info');
+        const progressEl = document.getElementById('progress');
+
+        // 随机播放顺序数组
+        let playOrder = [];
+        let orderIndex = 0;
+
+        // 生成随机播放顺序
+        function generateRandomOrder() {
+            playOrder = Array.from({length: totalSlides}, (_, i) => i);
+            // Fisher-Yates 洗牌算法
+            for (let i = playOrder.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [playOrder[i], playOrder[j]] = [playOrder[j], playOrder[i]];
+            }
+            orderIndex = 0;
+            console.log('新的随机顺序:', playOrder);
+        }
+
+        // 显示 UI 元素
+        function showUI() {
+            infoEl.classList.remove('hide');
+            // 进度条始终显示，不需要移除 hide 类
+
+            // 清除之前的隐藏定时器
+            if (hideUITimeout) clearTimeout(hideUITimeout);
+
+            // 2 秒后自动隐藏标题（进度条不隐藏）
+            hideUITimeout = setTimeout(() => {
+                infoEl.classList.add('hide');
+                // progressEl 不隐藏
+            }, 2000);
+        }
+
+        // 短暂显示 UI（切换图片时）
+        function flashUI() {
+            // 只短暂显示标题，进度条始终显示
+            infoEl.classList.remove('hide');
+
+            if (hideUITimeout) clearTimeout(hideUITimeout);
+
+            // 1 秒后隐藏标题
+            hideUITimeout = setTimeout(() => {
+                infoEl.classList.add('hide');
+            }, 1000);
+        }
+
+        function showSlide(index) {
+            // 暂停所有视频
+            slides.forEach((slide, i) => {
+                const video = slide.querySelector('video');
+                if (video) {
+                    if (i === index) {
+                        video.currentTime = 0;
+                        video.muted = true;  // 确保静音
+                        video.play().catch(err => console.log('播放失败:', err));
+                    } else {
+                        video.pause();
+                    }
+                }
+                slide.classList.remove('active');
+            });
+
+            slides[index].classList.add('active');
+            progressEl.textContent = `${orderIndex + 1} / ${totalSlides}`;
+
+            // 切换图片时短暂显示 UI
+            flashUI();
+        }
+
+        function nextSlide() {
+            orderIndex++;
+
+            // 如果播放完一轮，重新生成随机顺序
+            if (orderIndex >= totalSlides) {
+                console.log('一轮播放完成，重新随机排序');
+                generateRandomOrder();
+            }
+
+            currentSlide = playOrder[orderIndex];
+            showSlide(currentSlide);
+        }
+
+        function prevSlide() {
+            orderIndex--;
+
+            // 如果到了第一张之前，跳到上一轮的最后一张
+            if (orderIndex < 0) {
+                orderIndex = totalSlides - 1;
+            }
+
+            currentSlide = playOrder[orderIndex];
+            showSlide(currentSlide);
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            document.querySelector('.controls button:nth-child(2)').textContent =
+                isPaused ? '▶ 播放' : '⏸ 暂停';
+
+            if (isPaused) {
+                clearInterval(autoPlayInterval);
+            } else {
+                startAutoPlay();
+            }
+        }
+
+        function startAutoPlay() {
+            autoPlayInterval = setInterval(() => {
+                if (!isPaused) {
+                    // 检查当前是否是视频
+                    const currentVideo = slides[currentSlide].querySelector('video');
+                    if (currentVideo && !currentVideo.ended) {
+                        return; // 视频未播放完，不切换
+                    }
+                    nextSlide();
+                }
+            }, 10000); // 轮播间隔，10000毫秒=10秒
+        }
+
+        // 鼠标移动时显示 UI
+        document.addEventListener('mousemove', () => {
+            if (mouseMoveTimeout) clearTimeout(mouseMoveTimeout);
+
+            showUI();
+
+            // 鼠标停止移动 2 秒后隐藏标题（进度条不隐藏）
+            mouseMoveTimeout = setTimeout(() => {
+                infoEl.classList.add('hide');
+                // progressEl 不隐藏
+            }, 2000);
+        });
+
+        // 视频播放结束后自动切换
+        slides.forEach(slide => {
+            const video = slide.querySelector('video');
+            if (video) {
+                video.addEventListener('ended', () => {
+                    if (!isPaused) {
+                        setTimeout(nextSlide, 1000); // 1秒后切换
+                    }
+                });
+            }
+        });
+
+        // 初始化
+        generateRandomOrder();  // 生成随机顺序
+        currentSlide = playOrder[0];  // 从随机顺序的第一张开始
+        showSlide(currentSlide);
+        startAutoPlay();
+
+        // 键盘控制
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') prevSlide();
+            if (e.key === 'ArrowRight') nextSlide();
+            if (e.key === ' ') togglePause();
+            if (e.key === 'Escape') window.close();
+        });
+    </script>
+</body>
+</html>

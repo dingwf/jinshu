@@ -1,0 +1,61 @@
+[project]
+name = "jinshu"
+version = "1.1.0"
+description = "锦书 - 极简照片投屏系统"
+authors = [
+    {name = "DingWeifeng", email = "your.email@example.com"}
+]
+requires-python = ">=3.10"
+license = {text = "MIT"}
+
+dependencies = [
+    "fastapi[standard]>=0.115.0",
+    "websockets>=12.0",
+    "python-multipart>=0.0.6",
+    "tortoise-orm>=0.25.0",
+    "uvicorn>=0.34.0",
+    "aerich>=0.7.2",
+    "aiosqlite>=0.17.0",
+    "loguru>=0.7.2",
+    "pillow>=11.0.0",
+    "pillow-heif>=1.0.0",
+    "jinja2>=3.1.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+    "httpx>=0.24.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["main", "models", "init_db"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["*.py"]
+exclude = ["data*", "uploads*", "static*", "venv*", "__pycache__*"]
+
+[tool.aerich]
+tortoise_orm = "main.TORTOISE_ORM"
+location = "./migrations"
+src_folder = "."
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+ignore = ["E501"]  # 行长度由 line-length 控制
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]

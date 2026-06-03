@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>锦书 - 照片投屏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #3b82f6 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 680px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 32px;
+            padding: 24px 20px;
+        }
+
+        .header h1 {
+            font-size: 36px;
+            color: white;
+            margin-bottom: 8px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            word-break: keep-all;
+            white-space: nowrap;
+        }
+
+        .header p {
+            font-size: 15px;
+            color: rgba(255,255,255,0.9);
+            word-break: keep-all;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 28px;
+            }
+
+            .header p {
+                font-size: 13px;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.12);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 18px;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: nowrap;
+            gap: 12px;
+        }
+
+        .card-title-left {
+            display: flex;
+            align-items: center;
+        }
+
+        .card-title-left::before {
+            content: "";
+            display: inline-block;
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(135deg, #1e40af, #2563eb);
+            margin-right: 12px;
+            border-radius: 2px;
+        }
+
+        /* 设备列表 */
+        .devices {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .device {
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f8fafc;
+        }
+
+        .device:hover {
+            border-color: #cbd5e1;
+            background: white;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .device.online {
+            border-color: #cbd5e1;
+            background: white;
+        }
+
+        .device.offline {
+            border-color: #e2e8f0;
+            background: #f8fafc;
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .device.offline:hover {
+            transform: none;
+            border-color: #e2e8f0;
+            box-shadow: none;
+        }
+
+        .device.selected {
+            border-color: #10b981;
+            background: #f0fdf4;
+            border-width: 2px;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+        }
+
+        /* 离线设备不显示选中样式 */
+        .device.offline.selected {
+            border-color: #e2e8f0;
+            background: #f8fafc;
+            box-shadow: none;
+        }
+
+        .device-info {
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+
+        .device-status {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 14px;
+        }
+
+        .device-status.online {
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .device-status.offline {
+            background: #94a3b8;
+        }
+
+        .device-name {
+            font-size: 16px;
+            font-weight: 500;
+            color: #1e293b;
+        }
+
+        .device-badge {
+            font-size: 12px;
+            padding: 5px 12px;
+            border-radius: 16px;
+            font-weight: 600;
+        }
+
+        .device-badge.online {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .device-badge.offline {
+            background: #e2e8f0;
+            color: #64748b;
+        }
+
+        .device-delete-btn {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            opacity: 0.6;
+            color: #64748b;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .device-delete-btn:hover {
+            background: #fee2e2;
+            opacity: 1;
+            color: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: #94a3b8;
+        }
+
+        .empty-state-icon {
+            font-size: 56px;
+            margin-bottom: 12px;
+            opacity: 0.6;
+        }
+
+        /* 照片上传 */
+        .photo-upload {
+            border: 2px dashed #c5d9ce;
+            border-radius: 12px;
+            padding: 24px 20px;  /* 减小上下内边距：从36px改为24px */
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #f7fcfa;
+        }
+
+        .photo-upload:hover {
+            border-color: #7aa68d;
+            background: #e6f2ed;
+        }
+
+        .photo-upload-icon {
+            font-size: 40px;  /* 减小图标：从48px改为40px */
+            margin-bottom: 10px;  /* 减小间距：从12px改为10px */
+            color: #7aa68d;
+        }
+
+        .photo-upload input[type="file"] {
+            display: none;
+        }
+
+        .photo-preview {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .photo-item {
+            position: relative;
+            padding-top: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .photo-item img, .photo-item video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .photo-item-type {
+            position: absolute;
+            bottom: 6px;
+            left: 6px;
+            background: rgba(15, 23, 42, 0.85);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            z-index: 1;
+        }
+
+        .photo-item-remove {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 26px;
+            height: 26px;
+            cursor: pointer;
+            font-size: 16px;
+            line-height: 26px;
+            padding: 0;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            transition: all 0.2s;
+        }
+
+        .photo-item-remove:hover {
+            background: #dc2626;
+            transform: scale(1.1);
+        }
+
+        /* 按钮 */
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #fbbf24 0%, #fef3c7 100%);
+            color: #78350f;
+            box-shadow: 0 4px 14px rgba(251, 191, 36, 0.5);
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: linear-gradient(135deg, #f59e0b 0%, #fde68a 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(251, 191, 36, 0.6);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #fbbf24 0%, #fef3c7 100%);
+            color: #78350f;
+            box-shadow: 0 4px 14px rgba(251, 191, 36, 0.4);
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: linear-gradient(135deg, #f59e0b 0%, #fde68a 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(251, 191, 36, 0.5);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .btn-group .btn {
+            width: 50%;
+        }
+
+        /* 配对区域 */
+        .pair-section {
+            padding: 0;
+        }
+
+        .pair-title {
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 14px;
+            font-size: 15px;
+        }
+
+        .pair-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .pair-form input {
+            padding: 14px 16px;
+            border: 2px solid #e8f4f0;
+            border-radius: 12px;
+            font-size: 15px;
+            background: #f7fcfa;
+        }
+
+        .pair-form input:focus {
+            outline: none;
+            border-color: #8fb99a;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(143, 185, 154, 0.1);
+        }
+
+        /* 选择计数 */
+        .selection-info {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            padding: 4px 10px;
+            border-radius: 16px;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 12px;
+            border: 1.5px solid #1e7e34;
+            box-shadow: 0 2px 6px rgba(40, 167, 69, 0.25);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* 提示框 */
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.95);
+            color: white;
+            padding: 14px 24px;
+            border-radius: 8px;
+            z-index: 1000;
+            display: none;
+            font-size: 14px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+
+        .toast.show {
+            display: block;
+            animation: slideDown 0.3s;
+        }
+
+        /* 对话框 */
+        .dialog-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1500;
+        }
+
+        .dialog {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            z-index: 1600;
+            min-width: 400px;
+            max-width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .dialog-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 20px;
+        }
+
+        .dialog-content {
+            font-size: 14px;
+            color: #475569;
+        }
+
+        @media (max-width: 480px) {
+            .dialog {
+                min-width: 90%;
+            }
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 24px;
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        /* 上传进度条 */
+        .upload-progress {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 16px;
+            padding: 32px 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            z-index: 2000;
+            min-width: 400px;
+        }
+
+        .upload-progress.show {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -45%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+
+        .upload-progress-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .upload-progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e8f4f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .upload-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #7aa68d 0%, #8fb99a 100%);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .upload-progress-text {
+            text-align: center;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .upload-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1999;
+        }
+
+        .upload-overlay.show {
+            display: block;
+        }
+
+        /* 添加设备按钮 */
+        .add-device-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 20px;
+            margin-top: 20px;
+            background: white;
+            border-radius: 12px;
+            color: #7aa68d;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .add-device-btn:hover {
+            background: #f7fcfa;
+            color: #5a8f7b;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <!-- 提示框 -->
+    <div id="toast" class="toast"></div>
+
+    <!-- 修改密码对话框 -->
+    <div class="dialog-overlay" id="passwordDialogOverlay" style="display: none;"></div>
+    <div class="dialog" id="passwordDialog" style="display: none;">
+        <div class="dialog-title">🔑 修改密码</div>
+        <div class="dialog-content">
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; margin-bottom: 6px; font-size: 14px; color: #475569;">旧密码</label>
+                <input type="password" id="oldPassword" placeholder="请输入旧密码" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;">
+            </div>
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; margin-bottom: 6px; font-size: 14px; color: #475569;">新密码</label>
+                <input type="password" id="newPassword" placeholder="请输入新密码" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;">
+            </div>
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 6px; font-size: 14px; color: #475569;">确认新密码</label>
+                <input type="password" id="confirmPassword" placeholder="请再次输入新密码" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;">
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button onclick="hideChangePasswordDialog()" style="flex: 1; padding: 12px; border: 2px solid #e2e8f0; background: white; color: #64748b; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500;">取消</button>
+                <button onclick="submitChangePassword()" style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #5a8f7b 0%, #7aa68d 100%); color: white; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600;">确认修改</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文字消息对话框 -->
+    <div class="dialog-overlay" id="textMessageDialogOverlay" style="display: none;"></div>
+    <div class="dialog" id="textMessageDialog" style="display: none;">
+        <div class="dialog-title">💬 发送文字消息</div>
+        <div class="dialog-content">
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; margin-bottom: 6px; font-size: 14px; color: #475569;">消息内容</label>
+                <textarea id="messageText" placeholder="输入要显示的文字..." style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 16px; min-height: 120px; resize: vertical; font-family: inherit;"></textarea>
+            </div>
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; margin-bottom: 10px; font-size: 14px; color: #475569;">配图（可选）</label>
+                <div id="messageImageUpload" onclick="document.getElementById('messageImage').click()" onmouseover="this.style.borderColor='#7aa68d'; this.style.background='#e6f2ed'" onmouseout="this.style.borderColor='#c5d9ce'; this.style.background='#f7fcfa'" style="border: 2px dashed #c5d9ce; border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s; background: #f7fcfa;">
+                    <div style="font-size: 32px; margin-bottom: 8px; color: #7aa68d;">📷</div>
+                    <div style="font-size: 14px; color: #64748b; font-weight: 500;">点击选择图片</div>
+                    <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">支持 JPG、PNG 等格式</div>
+                </div>
+                <input type="file" id="messageImage" accept="image/*" style="display: none;">
+                <div id="imagePreview" style="margin-top: 10px; display: none;">
+                    <img id="previewImg" alt="预览图片" style="max-width: 100%; max-height: 200px; border-radius: 8px; object-fit: contain; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                </div>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button onclick="hideTextMessageDialog()" style="flex: 1; padding: 12px; border: 2px solid #e2e8f0; background: white; color: #64748b; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500;">取消</button>
+                <button onclick="submitTextMessage()" style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #155DFC 0%, #4a90e2 100%); color: white; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600;">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 上传进度 -->
+    <div class="upload-overlay" id="uploadOverlay"></div>
+    <div class="upload-progress" id="uploadProgress">
+        <div class="upload-progress-title">📤 正在上传...</div>
+        <div class="upload-progress-bar">
+            <div class="upload-progress-fill" id="progressFill"></div>
+        </div>
+        <div class="upload-progress-text" id="progressText">0%</div>
+    </div>
+
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header" style="position: relative;">
+            <!-- 右上角菜单按钮 -->
+            <div style="position: absolute; top: 24px; right: 20px;">
+                <button onclick="toggleMenu()" style="background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; backdrop-filter: blur(10px);" onmouseover="this.style.background='rgba(255,255,255,0.3)'" onmouseout="this.style.background='rgba(255,255,255,0.2)'">
+                    ☰ 菜单
+                </button>
+                <!-- 下拉菜单 -->
+                <div id="dropdownMenu" style="display: none; position: absolute; top: 50px; right: 0; background: white; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 200px; overflow: hidden; z-index: 1000;">
+                    <div onclick="showHistoryDialog(); toggleMenu();" style="padding: 14px 20px; cursor: pointer; transition: background 0.2s; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; gap: 12px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+                        <span style="font-size: 18px;">📜</span>
+                        <span style="color: #475569; font-size: 14px;">历史记录</span>
+                    </div>
+                    <div id="menuAddDeviceBtn" onclick="showPairDialog(); toggleMenu();" style="padding: 14px 20px; cursor: pointer; transition: background 0.2s; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; gap: 12px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+                        <span style="font-size: 18px;">➕</span>
+                        <span style="color: #475569; font-size: 14px;">绑定新设备</span>
+                    </div>
+                    <div onclick="showChangePasswordDialog(); toggleMenu();" style="padding: 14px 20px; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; gap: 12px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+                        <span style="font-size: 18px;">🔑</span>
+                        <span style="color: #475569; font-size: 14px;">修改密码</span>
+                    </div>
+                </div>
+            </div>
+
+            <h1>锦书</h1>
+            <p>让远方的爱，即刻送达</p>
+            <div style="margin-top: 12px;">
+                <span id="currentUser" style="font-size: 12px; color: rgba(255,255,255,0.7);">加载中...</span>
+            </div>
+        </div>
+
+        <!-- 设备列表 -->
+        <div class="card">
+            <div class="card-title">
+                <div class="card-title-left">选择投屏设备</div>
+                <div id="selectionInfo" class="selection-info" style="display: none;">
+                    已选择: <span id="selectedCount">0</span>
+                </div>
+            </div>
+            <div id="deviceList" class="devices">
+                <div class="loading">📡 加载设备中...</div>
+            </div>
+        </div>
+
+        <!-- 照片/视频选择 -->
+        <div class="card">
+            <div class="card-title">
+                <div class="card-title-left">选择要分享的照片或视频</div>
+            </div>
+            <div class="photo-upload" onclick="document.getElementById('photoInput').click()">
+                <div class="photo-upload-icon">📷</div>
+                <div style="font-size: 15px; color: #334155; margin-bottom: 4px; font-weight: 500;">点击选择照片或视频 (最多9个)</div>
+                <div style="font-size: 13px; color: #94a3b8;">支持 JPG/PNG/HEIC/WebP 和 MP4/MOV/AVI</div>
+                <input type="file" id="photoInput" accept="image/*,video/*,.heic,.heif" multiple>
+            </div>
+            <div id="photoPreview" class="photo-preview"></div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="btn-group">
+            <button class="btn btn-primary" id="sendBtn" disabled>
+                <span>📤</span>
+                <span>发送到电视</span>
+            </button>
+            <button class="btn btn-danger" id="closeBtn" disabled>
+                <span>🚫</span>
+                <span>关闭画廊</span>
+            </button>
+        </div>
+
+        <!-- 文字消息按钮 -->
+        <button class="btn" id="textMessageBtn" disabled onclick="showTextMessageDialog()" style="background: linear-gradient(135deg, #fbbf24 0%, #fef3c7 100%); color: #78350f; box-shadow: 0 4px 14px rgba(251, 191, 36, 0.4); font-size: 17px; font-weight: 700; margin-top: 16px;">
+            <span>💬</span>
+            <span>发送文字消息</span>
+        </button>
+    </div>
+
+    <!-- 历史记录对话框 -->
+    <div class="dialog-overlay" id="historyDialogOverlay" style="display: none;"></div>
+    <div class="dialog" id="historyDialog" style="display: none; max-width: 800px;">
+        <div class="dialog-title">📜 历史记录</div>
+        <div class="dialog-content">
+            <!-- 顶部工具栏 -->
+            <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+                <div style="color: #64748b; font-size: 14px;">
+                    已选择 <span id="selectedPhotoCount" style="color: #155DFC; font-weight: 600;">0</span> 张照片
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button onclick="selectAllPhotos()" style="padding: 6px 12px; border: 1px solid #e2e8f0; background: white; color: #64748b; border-radius: 6px; cursor: pointer; font-size: 13px;">全选</button>
+                    <button onclick="clearPhotoSelection()" style="padding: 6px 12px; border: 1px solid #e2e8f0; background: white; color: #64748b; border-radius: 6px; cursor: pointer; font-size: 13px;">取消选择</button>
+                    <button onclick="deleteSelectedPhotos()" style="padding: 6px 12px; border: 1px solid #fee2e2; background: white; color: #dc2626; border-radius: 6px; cursor: pointer; font-size: 13px;">删除选中</button>
+                </div>
+            </div>
+
+            <!-- 历史记录列表容器 -->
+            <div id="historyList" style="max-height: 500px; overflow-y: auto; margin-bottom: 16px;">
+                <div style="text-align: center; padding: 40px; color: #94a3b8;">
+                    <div style="font-size: 48px; margin-bottom: 12px;">📋</div>
+                    <div>加载中...</div>
+                </div>
+            </div>
+
+            <!-- 底部按钮 -->
+            <div style="display: flex; gap: 12px;">
+                <button onclick="hideHistoryDialog()" style="flex: 1; padding: 12px; border: 2px solid #e2e8f0; background: white; color: #64748b; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500;">关闭</button>
+                <button id="resendHistoryBtn" onclick="resendSelectedPhotos()" disabled style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #fbbf24 0%, #fef3c7 100%); color: #78350f; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; opacity: 0.5;">重新发送</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 绑定新设备对话框 -->
+    <div class="dialog-overlay" id="pairDialogOverlay" style="display: none;"></div>
+    <div class="dialog" id="pairDialog" style="display: none;">
+        <div class="dialog-title">🔗 绑定新设备</div>
+        <div class="dialog-content">
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; margin-bottom: 6px; font-size: 14px; color: #475569;">配对码</label>
+                <input type="text" id="pairCode" placeholder="输入4位配对码" maxlength="4" inputmode="numeric" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 16px; font-family: inherit;">
+            </div>
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; margin-bottom: 6px; font-size: 14px; color: #475569;">设备昵称</label>
+                <input type="text" id="deviceName" placeholder="如: 父母家客厅" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 16px; font-family: inherit;">
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button onclick="hidePairDialog()" style="flex: 1; padding: 12px; border: 2px solid #e2e8f0; background: white; color: #64748b; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500;">取消</button>
+                <button onclick="pairDevice()" style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #fbbf24 0%, #fef3c7 100%); color: #78350f; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600;">绑定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局状态
+        let selectedDevices = new Set();
+        let selectedPhotos = [];
+        let deviceCount = 0;  // 设备数量
+        let selectedPhotoIds = new Set();  // 历史记录中选中的照片ID
+        let photoHistoryData = {};  // 历史记录数据
+
+        // ==================== 历史记录相关函数 ====================
+
+        // 显示历史记录对话框
+        async function showHistoryDialog() {
+            document.getElementById('historyDialogOverlay').style.display = 'block';
+            document.getElementById('historyDialog').style.display = 'block';
+
+            // 清空选择
+            selectedPhotoIds.clear();
+            updateSelectedPhotoCount();
+
+            // 加载历史记录
+            await loadPhotoHistory();
+        }
+
+        // 隐藏历史记录对话框
+        function hideHistoryDialog() {
+            document.getElementById('historyDialogOverlay').style.display = 'none';
+            document.getElementById('historyDialog').style.display = 'none';
+        }
+
+        // 加载历史记录
+        async function loadPhotoHistory() {
+            const historyList = document.getElementById('historyList');
+
+            try {
+                const response = await fetch('/api/history?days=30');
+                const result = await response.json();
+
+                if (result.error) {
+                    historyList.innerHTML = `
+                        <div style="text-align: center; padding: 40px; color: #94a3b8;">
+                            <div style="font-size: 48px; margin-bottom: 12px;">❌</div>
+                            <div>${result.error}</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                photoHistoryData = result.history;
+
+                if (result.total === 0) {
+                    historyList.innerHTML = `
+                        <div style="text-align: center; padding: 40px; color: #94a3b8;">
+                            <div style="font-size: 48px; margin-bottom: 12px;">📭</div>
+                            <div>暂无历史记录</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 按日期分组显示
+                const dates = Object.keys(photoHistoryData).sort().reverse();
+                let html = '';
+
+                dates.forEach(date => {
+                    const photos = photoHistoryData[date];
+
+                    html += `
+                        <div style="margin-bottom: 24px;">
+                            <div style="font-size: 14px; font-weight: 600; color: #475569; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0;">
+                                📅 ${date}
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px;">
+                                ${photos.map(photo => `
+                                    <div class="history-photo-item" data-id="${photo.id}" onclick="togglePhotoSelection(${photo.id})" style="position: relative; cursor: pointer; border-radius: 8px; overflow: hidden; aspect-ratio: 1; background: #f1f5f9;">
+                                        ${photo.thumbnail_path
+                                            ? `<img src="${photo.thumbnail_path}" style="width: 100%; height: 100%; object-fit: cover;" alt="照片">`
+                                            : `<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 32px;">📷</div>`
+                                        }
+                                        <div class="photo-checkbox" style="position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border: 2px solid white; border-radius: 4px; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; transition: all 0.2s;">
+                                            <svg width="16" height="16" viewBox="0 0 16 16" fill="white" style="display: none;">
+                                                <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
+                                            </svg>
+                                        </div>
+                                        <div style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.6)); color: white; font-size: 11px; padding: 6px; text-align: center;">
+                                            ${photo.date_str}
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                historyList.innerHTML = html;
+
+            } catch (error) {
+                console.error('加载历史记录失败:', error);
+                historyList.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #ef4444;">
+                        <div style="font-size: 48px; margin-bottom: 12px;">⚠️</div>
+                        <div>加载失败，请重试</div>
+                    </div>
+                `;
+            }
+        }
+
+        // 切换照片选择状态
+        function togglePhotoSelection(photoId) {
+            if (selectedPhotoIds.has(photoId)) {
+                selectedPhotoIds.delete(photoId);
+            } else {
+                selectedPhotoIds.add(photoId);
+            }
+
+            updatePhotoUI(photoId);
+            updateSelectedPhotoCount();
+        }
+
+        // 更新照片UI
+        function updatePhotoUI(photoId) {
+            const photoItem = document.querySelector(`[data-id="${photoId}"]`);
+            if (!photoItem) return;
+
+            const checkbox = photoItem.querySelector('.photo-checkbox');
+            if (!checkbox) return;
+
+            const svg = checkbox.querySelector('svg');
+
+            if (selectedPhotoIds.has(photoId)) {
+                checkbox.style.background = '#155DFC';
+                checkbox.style.borderColor = '#155DFC';
+                if (svg) svg.style.display = 'block';
+            } else {
+                checkbox.style.background = 'rgba(0,0,0,0.3)';
+                checkbox.style.borderColor = 'white';
+                if (svg) svg.style.display = 'none';
+            }
+        }
+
+        // 更新选中数量
+        function updateSelectedPhotoCount() {
+            document.getElementById('selectedPhotoCount').textContent = selectedPhotoIds.size;
+
+            // 更新重新发送按钮状态
+            const resendBtn = document.getElementById('resendHistoryBtn');
+            if (selectedPhotoIds.size > 0 && selectedDevices.size > 0) {
+                resendBtn.disabled = false;
+                resendBtn.style.opacity = '1';
+            } else {
+                resendBtn.disabled = true;
+                resendBtn.style.opacity = '0.5';
+            }
+        }
+
+        // 全选照片
+        function selectAllPhotos() {
+            // 获取所有照片ID
+            Object.values(photoHistoryData).forEach(photos => {
+                photos.forEach(photo => {
+                    selectedPhotoIds.add(photo.id);
+                    updatePhotoUI(photo.id);
+                });
+            });
+
+            updateSelectedPhotoCount();
+        }
+
+        // 清空选择
+        function clearPhotoSelection() {
+            // 先复制所有 ID
+            const allIds = Array.from(selectedPhotoIds);
+
+            // 清空 Set
+            selectedPhotoIds.clear();
+
+            // 更新所有照片的 UI
+            allIds.forEach(id => {
+                updatePhotoUI(id);
+            });
+
+            // 更新选中数量
+            updateSelectedPhotoCount();
+        }
+
+        // 删除选中的照片
+        async function deleteSelectedPhotos() {
+            if (selectedPhotoIds.size === 0) {
+                showToast('⚠️ 请选择要删除的照片');
+                return;
+            }
+
+            if (!confirm(`确定要删除选中的 ${selectedPhotoIds.size} 张照片吗?\n\n删除后将无法恢复!`)) {
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('photo_ids', JSON.stringify(Array.from(selectedPhotoIds)));
+
+                const response = await fetch('/api/history/delete', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    showToast('❌ ' + result.error);
+                } else {
+                    showToast(`✅ 已删除 ${result.deleted} 张照片`);
+
+                    // 清空选择
+                    selectedPhotoIds.clear();
+                    updateSelectedPhotoCount();
+
+                    // 重新加载历史记录
+                    await loadPhotoHistory();
+                }
+
+            } catch (error) {
+                console.error('删除照片失败:', error);
+                showToast('❌ 删除失败，请重试');
+            }
+        }
+
+        // 重新发送选中的照片
+        async function resendSelectedPhotos() {
+            if (selectedPhotoIds.size === 0) {
+                showToast('⚠️ 请选择要发送的照片');
+                return;
+            }
+
+            if (selectedDevices.size === 0) {
+                showToast('⚠️ 请选择接收设备');
+                return;
+            }
+
+            const resendBtn = document.getElementById('resendHistoryBtn');
+            resendBtn.disabled = true;
+            resendBtn.textContent = '发送中...';
+
+            try {
+                const formData = new FormData();
+                formData.append('photo_ids', JSON.stringify(Array.from(selectedPhotoIds)));
+                formData.append('device_ids', JSON.stringify(Array.from(selectedDevices)));
+
+                const response = await fetch('/api/history/resend', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    showToast('❌ ' + result.error);
+                } else {
+                    showToast(`✅ 已发送 ${result.photo_count} 张照片到 ${result.sent_to} 个设备`);
+
+                    if (result.offline_devices && result.offline_devices.length > 0) {
+                        setTimeout(() => {
+                            showToast(`⚠️ ${result.offline_devices.join(', ')} 离线`, 5000);
+                        }, 3000);
+                    }
+
+                    // 关闭对话框
+                    hideHistoryDialog();
+                }
+
+            } catch (error) {
+                console.error('重新发送失败:', error);
+                showToast('❌ 发送失败，请重试');
+            } finally {
+                resendBtn.disabled = false;
+                resendBtn.textContent = '重新发送';
+            }
+        }
+
+        // ==================== 原有函数 ====================
+
+        // 显示绑定设备对话框
+        function showPairDialog() {
+            document.getElementById('pairDialogOverlay').style.display = 'block';
+            document.getElementById('pairDialog').style.display = 'block';
+            document.getElementById('pairCode').value = '';
+            document.getElementById('deviceName').value = '';
+        }
+
+        // 隐藏绑定设备对话框
+        function hidePairDialog() {
+            document.getElementById('pairDialogOverlay').style.display = 'none';
+            document.getElementById('pairDialog').style.display = 'none';
+        }
+
+        // 显示提示
+        function showToast(message, duration = 3000) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, duration);
+        }
+
+        // 加载设备列表
+        async function loadDevices() {
+            try {
+                const response = await fetch('/api/devices');
+
+                // 检查是否需要登录
+                if (response.status === 401 || response.redirected) {
+                    window.location.href = '/';
+                    return;
+                }
+
+                const devices = await response.json();
+
+                if (devices.error) {
+                    window.location.href = '/';
+                    return;
+                }
+
+                const deviceList = document.getElementById('deviceList');
+
+                if (devices.length === 0) {
+                    deviceCount = 0;
+                    deviceList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📺</div>
+                            <div>还没有绑定设备</div>
+                            <div style="font-size: 13px; margin-top: 6px;">点击下方按钮开始绑定</div>
+                        </div>
+                    `;
+
+                    // 没有设备时，自动打开绑定对话框
+                    showPairDialog();
+                    return;
+                }
+
+                // 清理离线设备的选中状态
+                devices.forEach(device => {
+                    if (!device.online && selectedDevices.has(device.id)) {
+                        selectedDevices.delete(device.id);
+                    }
+                });
+
+                deviceCount = devices.length;
+                deviceList.innerHTML = devices.map(device => `
+                    <div class="device ${device.online ? 'online' : 'offline'} ${selectedDevices.has(device.id) ? 'selected' : ''}"
+                         data-id="${device.id}"
+                         data-online="${device.online}">
+                        <div class="device-info" onclick="toggleDevice('${device.id}', ${device.online})">
+                            <div class="device-status ${device.online ? 'online' : 'offline'}"></div>
+                            <div class="device-name">${device.name}</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="device-badge ${device.online ? 'online' : 'offline'}">
+                                ${device.online ? '在线' : '离线'}
+                            </div>
+                            <button class="device-delete-btn" onclick="deleteDevice('${device.id}', '${device.name.replace(/'/g, '\\\'')}')" title="删除设备">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+                                    <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+                updateSelectionInfo();
+
+            } catch (error) {
+                console.error('加载设备失败:', error);
+                showToast('❌ 加载设备失败');
+            }
+        }
+
+        // 切换设备选择
+        function toggleDevice(deviceId, isOnline) {
+            if (!isOnline) {
+                showToast('⚠️ 该设备离线，无法发送');
+                return;
+            }
+
+            const deviceElem = document.querySelector(`[data-id="${deviceId}"]`);
+
+            if (selectedDevices.has(deviceId)) {
+                selectedDevices.delete(deviceId);
+                deviceElem.classList.remove('selected');
+            } else {
+                selectedDevices.add(deviceId);
+                deviceElem.classList.add('selected');
+            }
+
+            updateSelectionInfo();
+            updateButtons();
+        }
+
+        // 更新选择信息
+        function updateSelectionInfo() {
+            const info = document.getElementById('selectionInfo');
+            const count = document.getElementById('selectedCount');
+
+            if (selectedDevices.size > 0) {
+                info.style.display = 'block';
+                count.textContent = selectedDevices.size;
+            } else {
+                info.style.display = 'none';
+            }
+        }
+
+        // 更新按钮状态
+        function updateButtons() {
+            const sendBtn = document.getElementById('sendBtn');
+            const closeBtn = document.getElementById('closeBtn');
+            const textMessageBtn = document.getElementById('textMessageBtn');
+
+            const hasDevices = selectedDevices.size > 0;
+            const hasPhotos = selectedPhotos.length > 0;
+
+            sendBtn.disabled = !(hasDevices && hasPhotos);
+            closeBtn.disabled = !hasDevices;
+            textMessageBtn.disabled = !hasDevices;
+
+            // 调试日志
+            console.log('updateButtons:', {
+                hasDevices,
+                hasPhotos,
+                selectedDevices: selectedDevices.size,
+                selectedPhotos: selectedPhotos.length,
+                sendBtnDisabled: sendBtn.disabled
+            });
+        }
+
+        // 照片/视频选择
+        document.getElementById('photoInput').addEventListener('change', function(e) {
+            const newFiles = Array.from(e.target.files);
+
+            // 追加新文件到已选文件,并限制总数不超过9个
+            newFiles.forEach(file => {
+                if (selectedPhotos.length < 9) {
+                    selectedPhotos.push(file);
+                }
+            });
+
+            // 清空input,避免重复选择同一文件时不触发change事件
+            e.target.value = '';
+
+            // 更新预览
+            const preview = document.getElementById('photoPreview');
+            preview.innerHTML = selectedPhotos.map((file, index) => {
+                const url = URL.createObjectURL(file);
+                const isVideo = file.type.startsWith('video/');
+                const tag = isVideo
+                    ? `<video src="${url}" muted></video>`
+                    : `<img src="${url}" alt="照片${index + 1}">`;
+                const typeLabel = isVideo ? '🎬 视频' : '📷 照片';
+
+                return `
+                    <div class="photo-item">
+                        ${tag}
+                        <div class="photo-item-type">${typeLabel}</div>
+                        <button class="photo-item-remove" onclick="removePhoto(${index})">×</button>
+                    </div>
+                `;
+            }).join('');
+
+            updateButtons();
+
+            if (newFiles.length > 0) {
+                const addedCount = Math.min(newFiles.length, 9 - (selectedPhotos.length - newFiles.length));
+                if (addedCount > 0) {
+                    showToast(`✅ 已添加 ${addedCount} 个文件 (共 ${selectedPhotos.length}/9)`);
+
+                    // 如果没有选择设备，提示用户
+                    if (selectedDevices.size === 0) {
+                        setTimeout(() => {
+                            showToast('💡 请先点击选择投屏设备', 3000);
+                        }, 3000);
+                    }
+                } else {
+                    showToast('⚠️ 已达到最大数量 9 个');
+                }
+            }
+        });
+
+        // 移除照片
+        function removePhoto(index) {
+            selectedPhotos.splice(index, 1);
+
+            // 重新渲染预览
+            const preview = document.getElementById('photoPreview');
+            preview.innerHTML = selectedPhotos.map((file, idx) => {
+                const url = URL.createObjectURL(file);
+                const isVideo = file.type.startsWith('video/');
+                const tag = isVideo
+                    ? `<video src="${url}" muted></video>`
+                    : `<img src="${url}" alt="照片${idx + 1}">`;
+                const typeLabel = isVideo ? '🎬 视频' : '📷 照片';
+
+                return `
+                    <div class="photo-item">
+                        ${tag}
+                        <div class="photo-item-type">${typeLabel}</div>
+                        <button class="photo-item-remove" onclick="removePhoto(${idx})">×</button>
+                    </div>
+                `;
+            }).join('');
+
+            updateButtons();
+        }
+
+        // 发送照片
+        document.getElementById('sendBtn').addEventListener('click', async function() {
+            if (selectedDevices.size === 0) {
+                showToast('⚠️ 请先选择设备');
+                return;
+            }
+
+            if (selectedPhotos.length === 0) {
+                showToast('⚠️ 请先选择照片');
+                return;
+            }
+
+            const btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span><span>上传中...</span>';
+
+            // 显示进度条
+            const overlay = document.getElementById('uploadOverlay');
+            const progress = document.getElementById('uploadProgress');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+
+            overlay.classList.add('show');
+            progress.classList.add('show');
+
+            try {
+                const formData = new FormData();
+
+                selectedPhotos.forEach(file => {
+                    formData.append('files', file);
+                });
+
+                formData.append('device_ids', JSON.stringify([...selectedDevices]));
+
+                // 使用XMLHttpRequest来追踪上传进度
+                await new Promise((resolve, reject) => {
+                    const xhr = new XMLHttpRequest();
+
+                    // 上传进度
+                    xhr.upload.addEventListener('progress', (e) => {
+                        if (e.lengthComputable) {
+                            const percent = Math.round((e.loaded / e.total) * 100);
+                            progressFill.style.width = percent + '%';
+                            progressText.textContent = percent + '%';
+                        }
+                    });
+
+                    // 上传完成
+                    xhr.addEventListener('load', () => {
+                        if (xhr.status === 200) {
+                            resolve(JSON.parse(xhr.responseText));
+                        } else {
+                            reject(new Error('上传失败'));
+                        }
+                    });
+
+                    // 上传错误
+                    xhr.addEventListener('error', () => reject(new Error('网络错误')));
+                    xhr.addEventListener('abort', () => reject(new Error('上传取消')));
+
+                    // 发送请求
+                    xhr.open('POST', '/api/send');
+                    xhr.send(formData);
+                }).then(result => {
+                    // 隐藏进度条
+                    overlay.classList.remove('show');
+                    progress.classList.remove('show');
+                    progressFill.style.width = '0%';
+                    progressText.textContent = '0%';
+
+                    if (result.error) {
+                        showToast('❌ ' + result.error);
+                    } else {
+                        showToast(`✅ 已发送到 ${result.sent_to} 台设备`);
+
+                        if (result.offline_devices && result.offline_devices.length > 0) {
+                            setTimeout(() => {
+                                showToast(`⚠️ ${result.offline_devices.join(', ')} 离线`, 5000);
+                            }, 3000);
+                        }
+
+                        // 清空照片选择
+                        selectedPhotos = [];
+                        document.getElementById('photoInput').value = '';
+                        document.getElementById('photoPreview').innerHTML = '';
+                    }
+                });
+
+            } catch (error) {
+                console.error('发送失败:', error);
+                showToast('❌ 发送失败，请重试');
+
+                // 隐藏进度条
+                overlay.classList.remove('show');
+                progress.classList.remove('show');
+                progressFill.style.width = '0%';
+                progressText.textContent = '0%';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>📤</span><span>发送到电视</span>';
+                updateButtons();
+            }
+        });
+
+        // 关闭画廊
+        document.getElementById('closeBtn').addEventListener('click', async function() {
+            if (selectedDevices.size === 0) {
+                showToast('⚠️ 请先选择设备');
+                return;
+            }
+
+            const btn = this;
+            btn.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('device_ids', JSON.stringify([...selectedDevices]));
+
+                await fetch('/api/close', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                showToast('✅ 已关闭画廊');
+
+            } catch (error) {
+                console.error('关闭失败:', error);
+                showToast('❌ 关闭失败');
+            } finally {
+                btn.disabled = false;
+                updateButtons();
+            }
+        });
+
+        // 配对设备
+        async function pairDevice() {
+            const code = document.getElementById('pairCode').value.trim();
+            const name = document.getElementById('deviceName').value.trim();
+
+            if (!code || !name) {
+                showToast('⚠️ 请填写配对码和设备昵称');
+                return;
+            }
+
+            if (code.length !== 4) {
+                showToast('⚠️ 配对码必须是4位数字');
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('pair_code', code);
+                formData.append('device_name', name);
+
+                const response = await fetch('/api/pair', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    showToast('❌ ' + result.error);
+                } else {
+                    showToast('✅ 绑定成功！');
+                    hidePairDialog();  // 关闭对话框
+                    loadDevices();
+                }
+
+            } catch (error) {
+                console.error('配对失败:', error);
+                showToast('❌ 配对失败，请重试');
+            }
+        }
+
+        // 删除设备
+        async function deleteDevice(deviceId, deviceName) {
+            // 阻止事件冒泡
+            event.stopPropagation();
+
+            if (!confirm(`确定要删除设备 "${deviceName}" 吗？\n\n删除后需要重新配对才能使用。`)) {
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('device_id', deviceId);
+
+                const response = await fetch('/api/device/delete', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    showToast('❌ ' + result.error);
+                } else {
+                    showToast(`✅ 已删除设备: ${result.device_name}`);
+
+                    // 从选中列表中移除
+                    selectedDevices.delete(deviceId);
+
+                    // 重新加载设备列表
+                    loadDevices();
+                }
+
+            } catch (error) {
+                console.error('删除设备失败:', error);
+                showToast('❌ 删除失败，请重试');
+            }
+        }
+
+        // 修改密码相关函数
+        function showChangePasswordDialog() {
+            document.getElementById('passwordDialogOverlay').style.display = 'block';
+            document.getElementById('passwordDialog').style.display = 'block';
+            // 清空输入框
+            document.getElementById('oldPassword').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('confirmPassword').value = '';
+        }
+
+        function hideChangePasswordDialog() {
+            document.getElementById('passwordDialogOverlay').style.display = 'none';
+            document.getElementById('passwordDialog').style.display = 'none';
+        }
+
+        async function submitChangePassword() {
+            const oldPassword = document.getElementById('oldPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            // 验证输入
+            if (!oldPassword || !newPassword || !confirmPassword) {
+                showToast('❌ 请填写所有字段');
+                return;
+            }
+
+            if (newPassword !== confirmPassword) {
+                showToast('❌ 两次输入的新密码不一致');
+                return;
+            }
+
+            if (newPassword.length < 4) {
+                showToast('❌ 新密码至少需要4个字符');
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('old_password', oldPassword);
+                formData.append('new_password', newPassword);
+
+                const response = await fetch('/api/change-password', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    showToast('❌ ' + result.error);
+                } else {
+                    showToast('✅ 密码修改成功');
+                    hideChangePasswordDialog();
+                }
+            } catch (error) {
+                console.error('修改密码失败:', error);
+                showToast('❌ 修改失败，请重试');
+            }
+        }
+
+        // 加载当前用户信息
+        async function loadCurrentUser() {
+            try {
+                const response = await fetch('/api/current-user');
+                const result = await response.json();
+
+                if (result.username) {
+                    document.getElementById('currentUser').textContent = `当前用户: ${result.username}`;
+                }
+            } catch (error) {
+                console.error('加载用户信息失败:', error);
+            }
+        }
+
+        // 文字消息相关函数
+        const blessingsRaw = [
+            "五谷杂粮身体壮 青菜豆腐保平安",
+            "药补不如食补 食补不如睡补",
+            "人老心不老 开心便是宝",
+            "吃饭细嚼慢咽 身体赛过神仙",
+            "没事常伸懒腰 精神哪怕天高",
+            "难得糊涂是良药 不斤斤计较最逍遥",
+            "少喝酒多喝茶 到了八十眼不花",
+            "知足常乐心舒畅 便是人间好时光",
+            "勤洗手多通风 病菌吓得无影踪",
+            "既然活着就要乐 没啥坎儿过不去",
+            "自己身体照顾好 就是给儿女攒元宝",
+            "天冷记得加件衣 别让寒气伤身体",
+            "一日三餐吃得香 便是神仙好偏方",
+            "忍一时风平浪静 退一步海阔天空",
+            "钱多钱少常有烦恼 身体健康才是最好",
+            "闭目养神五分钟 胜过吃药去调停",
+            "儿孙自有儿孙福 咱把身体养舒服",
+            "要想长寿身体安 只要心里不孤单",
+            "梳头洗脚长生药 胜过黄金万两多",
+            "饭后百步走 活到九十九",
+            "鱼生火肉生痰 萝卜白菜保平安",
+            "若要身体好 吃饭不过饱",
+            "冬吃萝卜夏吃姜 不用医生开药方",
+            "笑一笑 十年少 愁一愁 白了头",
+            "铁不磨要生锈 人不跑要减寿",
+            "人老腿先老 多走就是宝",
+            "多晒太阳多通风 身体免疫大不同",
+            "坐下不如躺着 躺着不如走着",
+            "家和万事兴 平安值千金",
+            "父母身体好 儿女没烦恼",
+            "无论是穷还是富 身体才是老本钱",
+            "千金难买老来瘦 万金难买心里乐"
+        ];
+
+        // 自动根据空格或逗号分行处理 - 把空格和逗号替换为换行符
+        const blessings = blessingsRaw.map(text =>
+            text.replace(/[\s,，]+/g, '\n')
+        );
+
+        function showTextMessageDialog() {
+            document.getElementById('textMessageDialogOverlay').style.display = 'block';
+            document.getElementById('textMessageDialog').style.display = 'block';
+            // 随机选择一条祝福语
+            const randomBlessing = blessings[Math.floor(Math.random() * blessings.length)];
+            document.getElementById('messageText').value = randomBlessing;
+            document.getElementById('messageImage').value = '';
+            document.getElementById('imagePreview').style.display = 'none';
+        }
+
+        function hideTextMessageDialog() {
+            document.getElementById('textMessageDialogOverlay').style.display = 'none';
+            document.getElementById('textMessageDialog').style.display = 'none';
+        }
+
+        // 图片预览
+        document.getElementById('messageImage').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    document.getElementById('previewImg').src = event.target.result;
+                    document.getElementById('imagePreview').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                document.getElementById('imagePreview').style.display = 'none';
+            }
+        });
+
+        async function submitTextMessage() {
+            const text = document.getElementById('messageText').value.trim();
+            const imageFile = document.getElementById('messageImage').files[0];
+
+            if (!text) {
+                showToast('❌ 请输入消息内容');
+                return;
+            }
+
+            if (selectedDevices.size === 0) {
+                showToast('❌ 请先选择设备');
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('text', text);
+                if (imageFile) {
+                    formData.append('image', imageFile);
+                }
+                formData.append('device_ids', JSON.stringify([...selectedDevices]));
+
+                const response = await fetch('/api/send-text', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    showToast('❌ ' + result.error);
+                } else {
+                    showToast(`✅ 已发送到 ${result.sent_to} 台设备`);
+                    hideTextMessageDialog();
+
+                    if (result.offline_devices && result.offline_devices.length > 0) {
+                        setTimeout(() => {
+                            showToast(`⚠️ ${result.offline_devices.join(', ')} 离线`, 5000);
+                        }, 3000);
+                    }
+                }
+            } catch (error) {
+                console.error('发送文字消息失败:', error);
+                showToast('❌ 发送失败，请重试');
+            }
+        }
+
+        // 菜单切换
+        function toggleMenu() {
+            const menu = document.getElementById('dropdownMenu');
+            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // 点击外部关闭菜单
+        document.addEventListener('click', function(event) {
+            const menu = document.getElementById('dropdownMenu');
+            const menuContainer = event.target.closest('#dropdownMenu');
+            const menuButton = event.target.closest('button');
+
+            // 如果点击的不是菜单按钮且不是菜单内部，则关闭菜单
+            if (!menuContainer && (!menuButton || !menuButton.textContent.includes('☰ 菜单'))) {
+                if (menu && menu.style.display === 'block') {
+                    menu.style.display = 'none';
+                }
+            }
+        });
+
+        // 页面加载时初始化
+        loadDevices();
+        loadCurrentUser();
+
+        // 每10秒刷新一次设备状态
+        setInterval(loadDevices, 10000);
+    </script>
+</body>
+</html>

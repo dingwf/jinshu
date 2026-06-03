@@ -1,0 +1,6 @@
+{
+    "server_url": "wss://jins.yourdomain.com/ws/device",
+    "browser": "msedge",
+    "fullscreen": true,
+    "auto_close_timeout": 0
+}
